@@ -1,7 +1,7 @@
-
 {
   "name": "spicy-afk-bot",
   "version": "1.0.0",
+  "description": "Spicy SMP Bot",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
@@ -10,6 +10,6 @@
     "@wp2508/mineflayer": "4.42.10"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   }
 }
