@@ -1,13 +1,14 @@
-const mineflayer = require('mineflayer');
+
+const mineflayer = require('@wp2508/mineflayer');
 
 const CONFIG = {
   host: 'SpicySMP12.aternos.me',
   port: 44361,
   username: 'SpicyAFK',
-  version: '26.1'
+  version: '26.3'
 };
 
-let bot = null;
+let bot;
 let reconnectTimer = null;
 let connecting = false;
 let stopped = false;
@@ -16,33 +17,15 @@ function connect() {
   if (connecting || stopped) return;
 
   connecting = true;
-  console.log('Connecting to SpicySMP...');
+  console.log('Connecting to SpicySMP 26.3...');
 
   try {
     bot = mineflayer.createBot(CONFIG);
 
-    // Minecraft 26.3 movement packet workaround
-    const originalWrite = bot._client.write.bind(bot._client);
-
-    bot._client.write = (name, data) => {
-      const result = originalWrite(name, data);
-
-      if (
-        ['position', 'position_look', 'look', 'flying'].includes(name)
-      ) {
-        try {
-          originalWrite('tick_end', {});
-        } catch (err) {
-          console.log('Tick packet error:', err.message);
-        }
-      }
-
-      return result;
-    };
-
     bot.once('login', () => {
       connecting = false;
       console.log('SpicyAFK logged in!');
+      console.log('Minecraft version:', bot.version);
     });
 
     bot.once('spawn', () => {
@@ -55,11 +38,11 @@ function connect() {
     });
 
     bot.on('kicked', reason => {
-      console.log('Kicked:', reason);
+      console.log('KICKED:', JSON.stringify(reason));
     });
 
     bot.on('error', err => {
-      console.log('Bot error:', err.message);
+      console.log('BOT ERROR:', err.message);
     });
 
     bot.once('end', reason => {
@@ -68,7 +51,7 @@ function connect() {
 
       if (stopped || reconnectTimer) return;
 
-      console.log('Reconnecting in 10 seconds...');
+      console.log('Reconnect scheduled: 10 seconds');
 
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
@@ -78,8 +61,15 @@ function connect() {
 
   } catch (err) {
     connecting = false;
-    console.log('Connection failed:', err.message);
+    console.log('Connection error:', err.message);
   }
 }
 
 connect();
+
+process.on('SIGINT', () => {
+  stopped = true;
+  clearTimeout(reconnectTimer);
+  if (bot) bot.quit();
+  process.exit(0);
+});
