@@ -1,13 +1,13 @@
 
 {
   "name": "spicy-afk",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "SpicyAFK Minecraft bot",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
-    "mineflayer": "github:PrismarineJS/mineflayer#master"
+    "mineflayer": "4.39.0"
   }
 }
