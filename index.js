@@ -1,27 +1,17 @@
-const mineflayer = require('mineflayer');
+
+const mineflayer = require('@wp2508/mineflayer');
 
 const CONFIG = {
   host: 'SpicySMP12.aternos.me',
   port: 44361,
   username: 'SpicyAFK',
-  version: false
+  version: '26.3'
 };
 
 let bot;
 let reconnectTimer = null;
 let connecting = false;
 let stopped = false;
-
-function scheduleReconnect() {
-  if (stopped || reconnectTimer) return;
-
-  console.log('Reconnecting in 10 seconds...');
-
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    connect();
-  }, 10000);
-}
 
 function connect() {
   if (connecting || stopped) return;
@@ -33,15 +23,15 @@ function connect() {
 
   bot.once('login', () => {
     connecting = false;
-    console.log('SpicyAFK connected!');
+    console.log('SpicyAFK logged in!');
   });
 
   bot.once('spawn', () => {
-    console.log('SpicyAFK spawned!');
+    console.log('SpicyAFK spawned successfully!');
   });
 
   bot.on('death', () => {
-    console.log('Bot died.');
+    console.log('Bot died. Respawning...');
     bot.respawn();
   });
 
@@ -52,11 +42,19 @@ function connect() {
   bot.on('end', reason => {
     connecting = false;
     console.log('Disconnected:', reason);
-    scheduleReconnect();
+
+    if (stopped || reconnectTimer) return;
+
+    console.log('Reconnecting in 10 seconds...');
+
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connect();
+    }, 10000);
   });
 
   bot.on('error', err => {
-    console.log('Error:', err.message);
+    console.log('Bot error:', err.message);
   });
 }
 
