@@ -1,93 +1,162 @@
-const mineflayer = require('mineflayer');
 
-const config = {
+const mineflayer = require('@wp2508/mineflayer');
+
+const CONFIG = {
   host: 'SpicySMP12.aternos.me',
   port: 44361,
   username: 'SpicyAFK',
-  version: false
+  version: '26.3'
 };
 
-const botPassword = process.env.BOT_PASSWORD;
+const PASSWORD = process.env.BOT_PASSWORD;
+const REGISTER = process.env.AUTHME_REGISTER === 'true';
 
 let bot = null;
 let reconnectTimer = null;
-let reconnecting = false;
+let reconnectAttempts = 0;
+let stopping = false;
+let spawned = false;
+
+const RECONNECT_DELAY = 20000;
+
+function log(...args) {
+  console.log(new Date().toISOString(), ...args);
+}
+
+function clearReconnect() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
+
+function scheduleReconnect() {
+  if (stopping || reconnectTimer) return;
+
+  reconnectAttempts++;
+
+  const delay = Math.min(
+    RECONNECT_DELAY * reconnectAttempts,
+    60000
+  );
+
+  log(`[RECONNECT] Next attempt in ${delay / 1000} seconds`);
+
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    createBot();
+  }, delay);
+}
 
 function createBot() {
-  if (reconnecting) return;
-  reconnecting = true;
+  if (stopping) return;
 
-  console.log('[+] Connecting to SpicySMP...');
+  clearReconnect();
+  spawned = false;
+
+  log('[CONNECT] Connecting to SpicySMP...');
 
   try {
-    bot = mineflayer.createBot(config);
+    bot = mineflayer.createBot({
+      host: CONFIG.host,
+      port: CONFIG.port,
+      username: CONFIG.username,
+      version: CONFIG.version
+    });
   } catch (err) {
-    console.error('[Create Error]', err.stack || err.message);
+    log('[CREATE ERROR]', err.stack || err.message);
     scheduleReconnect();
     return;
   }
 
   bot.once('login', () => {
-    console.log('[+] Bot login successful');
+    log('[LOGIN] Minecraft login successful');
   });
 
   bot.once('spawn', () => {
-    reconnecting = false;
-    console.log(`[+] ${config.username} spawned!`);
+    spawned = true;
+    reconnectAttempts = 0;
 
-    if (!botPassword) {
-      console.log('[!] BOT_PASSWORD variable missing!');
+    log(`[SPAWN] ${CONFIG.username} is online!`);
+
+    if (!PASSWORD) {
+      log('[AUTH WARNING] BOT_PASSWORD variable is missing!');
       return;
     }
 
     setTimeout(() => {
-      if (!bot || !bot.entity) return;
+      if (!bot || !spawned || stopping) return;
 
       try {
-        bot.chat(`/login ${botPassword}`);
-        console.log('[+] Login command sent');
+        if (REGISTER) {
+          bot.chat(`/register ${PASSWORD} ${PASSWORD}`);
+        } else {
+          bot.chat(`/login ${PASSWORD}`);
+        }
+
+        log('[AUTH] Authentication command sent');
       } catch (err) {
-        console.error('[Login Error]', err.message);
+        log('[AUTH ERROR]', err.message);
       }
     }, 3000);
   });
 
   bot.on('kicked', reason => {
-    console.log('[KICKED]', JSON.stringify(reason));
+    log('[KICKED]', JSON.stringify(reason));
   });
 
   bot.on('error', err => {
-    console.error('[BOT ERROR]', err.stack || err.message);
+    log('[BOT ERROR]', err.stack || err.message);
   });
 
   bot.once('end', reason => {
-    console.log('[DISCONNECTED]', reason);
-    reconnecting = false;
+    spawned = false;
+    bot = null;
+
+    log('[DISCONNECTED]', reason || 'Connection ended');
+
     scheduleReconnect();
   });
 
   bot.on('death', () => {
-    console.log('[!] Bot died');
+    log('[DEATH] Bot died');
   });
 }
 
-function scheduleReconnect() {
-  if (reconnectTimer) return;
-
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    createBot();
-  }, 15000);
-
-  console.log('[+] Reconnecting in 15 seconds...');
-}
-
+// Fatal errors: log and stop instead of continuing
+// with a potentially corrupted protocol connection.
 process.on('uncaughtException', err => {
-  console.error('[UNCAUGHT EXCEPTION]', err.stack || err.message);
+  log('[FATAL ERROR]', err.stack || err.message);
+  stopping = true;
+  clearReconnect();
+
+  try {
+    if (bot) bot.quit('Fatal application error');
+  } catch (_) {}
+
+  setTimeout(() => process.exit(1), 1000);
 });
 
-process.on('unhandledRejection', err => {
-  console.error('[UNHANDLED REJECTION]', err);
+process.on('unhandledRejection', reason => {
+  log('[UNHANDLED REJECTION]', reason);
 });
 
+process.on('SIGTERM', () => {
+  log('[SYSTEM] Shutdown requested');
+  stopping = true;
+  clearReconnect();
+
+  if (bot) bot.quit('Service shutting down');
+  setTimeout(() => process.exit(0), 1000);
+});
+
+process.on('SIGINT', () => {
+  stopping = true;
+  clearReconnect();
+
+  if (bot) bot.quit('Service stopped');
+  setTimeout(() => process.exit(0), 1000);
+});
+
+log('[SYSTEM] SpicyAFK starting...');
 createBot();
