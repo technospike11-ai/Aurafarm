@@ -1,11 +1,16 @@
+
 {
-  "name": "spicy-afk",
-  "version": "5.1.0",
+  "name": "spicy-afk-bot",
+  "version": "1.0.0",
+  "description": "Spicy SMP Minecraft Bot",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
-    "@wp2508/mineflayer": "4.42.10"
+    "mineflayer": "^4.20.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }
