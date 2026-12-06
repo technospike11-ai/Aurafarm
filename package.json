@@ -1,15 +1,15 @@
 {
-  "name": "spicy-afk-bot",
+  "name": "aurafarm-afk-bot",
   "version": "1.0.0",
-  "description": "Spicy SMP Bot",
+  "description": "24/7 Minecraft AFK Bot for SpicySMP",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
-    "@wp2508/mineflayer": "4.42.10"
+    "mineflayer": "^4.23.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=18.0.0"
   }
 }
