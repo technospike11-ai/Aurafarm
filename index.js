@@ -1,29 +1,32 @@
 const mineflayer = require('mineflayer');
 const http = require('http');
 
-// Railway ko active rakhne ke liye dummy web server
 http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain' });
   res.end('SpicyAFK Bot is Online!');
 }).listen(process.env.PORT || 3000);
 
-// Tumhare SpicySMP server ki exact details
+process.on('uncaughtException', (err) => {
+  console.log('Uncaught Exception:', err.message);
+});
+process.on('unhandledRejection', (err) => {
+  console.log('Unhandled Rejection:', err);
+});
+
 const BOT_CONFIG = {
   host: 'SpicySMP12.aternos.me',
   port: 44361,
   username: 'SpicyAFK',
-  version: '1.20.4', // Agar server kisi aur version (e.g. 1.20.1 ya 1.21.1) par hai toh bas ise change karna
+  version: '1.20.1', // ViaBackwards ke through 26.3 server par sabse stable version
   auth: 'offline',
   checkTimeoutInterval: 60 * 1000
 };
 
 let actionInterval = null;
-let chatInterval = null;
 let isBusy = false;
-
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Auto-Eat Function: Inventory se khana dhundh kar khayega
+// Auto-Eat Function
 async function autoEat(bot) {
   if (bot.food >= 18) return false;
 
@@ -80,25 +83,19 @@ async function breakAndPlace(bot) {
         await bot.placeBlock(belowBlock, { x: 0, y: 1, z: 0 });
       }
     }
-  } catch (err) {
-    // Ignore errors so bot doesn't crash
-  }
+  } catch (err) {}
 }
 
 function createBot() {
-  console.log('Connecting to SpicySMP12.aternos.me:44361...');
+  console.log('Connecting to SpicySMP12.aternos.me:44361 on 1.20.1...');
   const bot = mineflayer.createBot(BOT_CONFIG);
 
   bot.once('spawn', () => {
     console.log('SpicyAFK spawned successfully!');
 
-    // Spawn ke 5 second baad human-like actions start honge
     setTimeout(() => {
       if (!bot.entity) return;
 
-      bot.chat('best Minecraft server Spicy SMP');
-
-      // Har 12 second mein random action (Move, Jump, Eat, Break/Place)
       actionInterval = setInterval(async () => {
         if (!bot.entity || isBusy) return;
         isBusy = true;
@@ -110,69 +107,41 @@ function createBot() {
             return;
           }
 
-          const action = Math.floor(Math.random() * 6);
+          const action = Math.floor(Math.random() * 5);
 
           if (action === 0) {
-            // Forward + Back
             bot.setControlState('forward', true);
-            await sleep(400);
+            await sleep(350);
             bot.setControlState('forward', false);
             await sleep(200);
             bot.setControlState('back', true);
-            await sleep(400);
+            await sleep(350);
             bot.setControlState('back', false);
-
           } else if (action === 1) {
-            // Left + Right
             bot.setControlState('left', true);
-            await sleep(400);
+            await sleep(350);
             bot.setControlState('left', false);
             await sleep(200);
             bot.setControlState('right', true);
-            await sleep(400);
+            await sleep(350);
             bot.setControlState('right', false);
-
           } else if (action === 2) {
-            // Jump + Head Look
-            const yaw = (Math.random() - 0.5) * Math.PI;
-            await bot.look(yaw, 0, true);
             bot.setControlState('jump', true);
-            await sleep(300);
+            await sleep(250);
             bot.setControlState('jump', false);
-
           } else if (action === 3) {
-            // Break & Place
             await breakAndPlace(bot);
-
-          } else if (action === 4) {
-            // Sneak + Hand Swing
-            bot.setControlState('sneak', true);
-            bot.swingArm('right');
-            await sleep(500);
-            bot.setControlState('sneak', false);
-
           } else {
-            // Head Look around
-            const yaw = (Math.random() - 0.5) * Math.PI * 2;
-            const pitch = (Math.random() - 0.5) * 0.5;
-            await bot.look(yaw, pitch, true);
+            const yaw = (Math.random() - 0.5) * Math.PI;
+            bot.look(yaw, 0, false);
           }
-
         } catch (e) {
           bot.clearControlStates();
         } finally {
           isBusy = false;
         }
-      }, 12000);
-
-      // Har 5 minute mein chat message
-      chatInterval = setInterval(() => {
-        if (bot.entity) {
-          bot.chat('best Minecraft server Spicy SMP');
-        }
-      }, 5 * 60 * 1000);
-
-    }, 5000);
+      }, 10000);
+    }, 8000);
   });
 
   bot.on('health', () => {
@@ -192,11 +161,9 @@ function createBot() {
   bot.on('end', (reason) => {
     console.log(`Disconnected (${reason}). Reconnecting in 10 seconds...`);
     clearInterval(actionInterval);
-    clearInterval(chatInterval);
     isBusy = false;
     setTimeout(createBot, 10000);
   });
 }
 
 createBot();
-                                                       
