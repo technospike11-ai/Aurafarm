@@ -6,7 +6,7 @@ const PORT = process.env.PORT || 3000;
 // Railway container ko sleep hone se bachane ke liye HTTP server
 http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain' });
-  res.end('SpicyAFK Bot (1.21.11) is Online!');
+  res.end('SpicyAFK Bot is Online 24/7!');
 }).listen(PORT);
 
 setInterval(() => {
@@ -20,30 +20,25 @@ const BOT_CONFIG = {
   host: 'SpicySMP12.aternos.me',
   port: 44361,
   username: 'SpicyAFK',
-  version: '1.21.11',
+  version: '1.21.4',
   auth: 'offline',
+  physicsEnabled: false,
   checkTimeoutInterval: 180 * 1000
 };
 
 let currentBot = null;
-let actionInterval = null;
-let keepAliveInterval = null;
+let swingInterval = null;
 let watchdogInterval = null;
 let isReconnecting = false;
-let isBusy = false;
 let lastPacketTime = Date.now();
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function scheduleReconnect(reason, delay = 15000) {
+function scheduleReconnect(reason, delay = 65000) {
   if (isReconnecting) return;
   isReconnecting = true;
   console.log(`Reconnecting in ${delay / 1000}s... Reason: ${reason}`);
 
-  clearInterval(actionInterval);
-  clearInterval(keepAliveInterval);
+  clearInterval(swingInterval);
   clearInterval(watchdogInterval);
-  isBusy = false;
 
   if (currentBot) {
     try { currentBot.end(); } catch (e) {}
@@ -56,44 +51,16 @@ function scheduleReconnect(reason, delay = 15000) {
   }, delay);
 }
 
-async function autoEat(bot) {
-  if (bot.food >= 18) return false;
-  const foodItem = bot.inventory.items().find((i) =>
-    ['bread', 'apple', 'cooked', 'steak', 'porkchop', 'chicken', 'mutton', 'carrot', 'potato', 'melon', 'berries']
-      .some((k) => i.name.includes(k))
-  );
-  if (!foodItem) return false;
-
-  try {
-    await bot.equip(foodItem, 'hand');
-    await bot.consume();
-    console.log(`Ate ${foodItem.name}`);
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-
 function createBot() {
-  console.log('Connecting to SpicySMP12.aternos.me:44361 on 1.21.11...');
+  console.log('Connecting SpicyAFK to SpicySMP12.aternos.me:44361...');
   const bot = mineflayer.createBot(BOT_CONFIG);
   currentBot = bot;
   lastPacketTime = Date.now();
 
-  // Invalid / NaN movement packets block karne ke liye guard
+  // Movement aur look packets block taaki Invalid move player packet kick na ho
   const origWrite = bot._client.write.bind(bot._client);
   bot._client.write = (name, params) => {
-    if (name === 'position' || name === 'position_look' || name === 'look') {
-      if (
-        (params.x !== undefined && !Number.isFinite(params.x)) ||
-        (params.y !== undefined && !Number.isFinite(params.y)) ||
-        (params.z !== undefined && !Number.isFinite(params.z)) ||
-        (params.yaw !== undefined && !Number.isFinite(params.yaw)) ||
-        (params.pitch !== undefined && !Number.isFinite(params.pitch))
-      ) {
-        return;
-      }
-    }
+    if (name.includes('position') || name.includes('look')) return;
     return origWrite(name, params);
   };
 
@@ -102,7 +69,7 @@ function createBot() {
   });
 
   bot.once('spawn', () => {
-    console.log('SpicyAFK spawned successfully on 1.21.11!');
+    console.log('SpicyAFK spawned and swinging arm to bypass idle kick!');
     lastPacketTime = Date.now();
 
     // 3 second baad God Mode on karega
@@ -110,69 +77,17 @@ function createBot() {
       if (bot.entity) bot.chat('/god');
     }, 3000);
 
-    // Har 5 second mein keep-alive arm swing
-    keepAliveInterval = setInterval(() => {
+    // Har 20 second mein arm swing karega (30-min idle timer reset karne ke liye)
+    swingInterval = setInterval(() => {
       if (bot.entity) bot.swingArm('right');
-    }, 5000);
+    }, 20000);
 
-    // 60 second tak koi packet na aaye toh reconnect
+    // 60 second tak koi packet na aaye toh force reconnect
     watchdogInterval = setInterval(() => {
       if (Date.now() - lastPacketTime > 60000) {
-        scheduleReconnect('Watchdog timeout', 15000);
+        scheduleReconnect('Watchdog timeout', 65000);
       }
     }, 15000);
-
-    // 5 second baad lightweight anti-AFK movements start honge
-    setTimeout(() => {
-      if (!bot.entity) return;
-
-      actionInterval = setInterval(async () => {
-        if (!bot.entity || isBusy) return;
-        isBusy = true;
-
-        try {
-          if (await autoEat(bot)) {
-            isBusy = false;
-            return;
-          }
-
-          const action = Math.floor(Math.random() * 4);
-
-          if (action === 0) {
-            bot.setControlState('forward', true);
-            await sleep(300);
-            bot.setControlState('forward', false);
-            await sleep(150);
-            bot.setControlState('back', true);
-            await sleep(300);
-            bot.setControlState('back', false);
-          } else if (action === 1) {
-            bot.setControlState('left', true);
-            await sleep(300);
-            bot.setControlState('left', false);
-            await sleep(150);
-            bot.setControlState('right', true);
-            await sleep(300);
-            bot.setControlState('right', false);
-          } else if (action === 2) {
-            bot.setControlState('jump', true);
-            await sleep(250);
-            bot.setControlState('jump', false);
-          } else {
-            const yaw = (Math.random() - 0.5) * Math.PI;
-            bot.look(yaw, 0, false);
-          }
-        } catch (e) {
-          bot.clearControlStates();
-        } finally {
-          isBusy = false;
-        }
-      }, 12000);
-    }, 5000);
-  });
-
-  bot.on('health', () => {
-    if (bot.food < 18 && !isBusy) autoEat(bot);
   });
 
   bot.on('death', () => {
@@ -184,16 +99,16 @@ function createBot() {
 
   bot.on('kicked', (reason) => {
     console.log('Kicked:', reason);
-    scheduleReconnect('Kicked', 15000);
+    scheduleReconnect(`Kicked: ${reason}`, 65000);
   });
 
   bot.on('error', (err) => {
     console.log('Bot Error:', err.message);
-    scheduleReconnect(err.message, 15000);
+    scheduleReconnect(`Error: ${err.message}`, 65000);
   });
 
   bot.on('end', (reason) => {
-    scheduleReconnect(`End: ${reason}`, 15000);
+    scheduleReconnect(`End: ${reason}`, 65000);
   });
 }
 
