@@ -13,11 +13,13 @@ process.on('unhandledRejection', (err) => {
   console.log('Unhandled Rejection:', err);
 });
 
+const BOT_PASSWORD = 'SpicyAFK@123'; // 12 characters password
+
 const BOT_CONFIG = {
   host: 'SpicySMP12.aternos.me',
   port: 44361,
   username: 'SpicyAFK',
-  version: '1.20.1', // ViaBackwards ke through 26.3 server par sabse stable version
+  version: '1.20.1',
   auth: 'offline',
   checkTimeoutInterval: 60 * 1000
 };
@@ -87,12 +89,30 @@ async function breakAndPlace(bot) {
 }
 
 function createBot() {
-  console.log('Connecting to SpicySMP12.aternos.me:44361 on 1.20.1...');
+  console.log('Connecting to SpicySMP12.aternos.me:44361...');
   const bot = mineflayer.createBot(BOT_CONFIG);
+
+  // AuthMe ke server messages padh kar automatically register/login karega
+  bot.on('messagestr', (message) => {
+    const msg = message.toLowerCase();
+    if (msg.includes('/register')) {
+      bot.chat(`/register ${BOT_PASSWORD} ${BOT_PASSWORD}`);
+    } else if (msg.includes('/login')) {
+      bot.chat(`/login ${BOT_PASSWORD}`);
+    }
+  });
 
   bot.once('spawn', () => {
     console.log('SpicyAFK spawned successfully!');
 
+    // Backup login command (2.5 second baad)
+    setTimeout(() => {
+      if (bot.entity) {
+        bot.chat(`/login ${BOT_PASSWORD}`);
+      }
+    }, 2500);
+
+    // Login complete hone ke baad (7 second par) movements start honge
     setTimeout(() => {
       if (!bot.entity) return;
 
@@ -141,7 +161,7 @@ function createBot() {
           isBusy = false;
         }
       }, 10000);
-    }, 8000);
+    }, 7000);
   });
 
   bot.on('health', () => {
